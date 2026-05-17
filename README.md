@@ -12,7 +12,8 @@ Google Apps Script สำหรับติดตามหุ้น ส่งส
 
 1. คัดลอก `Code.gs` ไปไว้ใน Google Apps Script project
 2. แก้ค่า `LINE_CHANNEL_ACCESS_TOKEN` และ `LINE_TARGET_ID`
-3. รัน `setupAutomatedTrigger()` เพื่อเปิด trigger รายชั่วโมง
-4. ใช้ `runMockTest()` เพื่อตรวจรูปแบบข้อความทดสอบ
+3. รัน `setupAutomatedTrigger()` เพื่อเปิด trigger ทุก 30 นาที
+4. ระบบจะส่งรายงานเฉพาะช่วงตลาดหุ้นสหรัฐเปิดตามเวลาไทย 20:30-03:00
+5. ใช้ `runMockTest()` เพื่อตรวจรูปแบบข้อความทดสอบ
 
 > หมายเหตุ: ข้อมูลราคาและ fundamental ดึงจาก Yahoo Finance endpoint แบบไม่เป็นทางการ จึงควรใช้เป็นตัวช่วยคัดกรอง ไม่ใช่คำแนะนำการลงทุนโดยตรง

@@ -5,6 +5,12 @@ const LINE_CHANNEL_ACCESS_TOKEN = "ใส่_CHANNEL_ACCESS_TOKEN_ของค�
 const LINE_TARGET_ID = "ใส่_USER_ID_หรือ_GROUP_ID_ของคุณที่นี่";
 const LINE_TEXT_CHUNK_LIMIT = 4500; // LINE text message limit is 5,000 chars; keep buffer for safety
 
+// เวลาเปิดทำการหุ้นสหรัฐตามเวลาไทย: 20:30 - 03:00
+const THAI_TIMEZONE_OFFSET_HOURS = 7;
+const US_MARKET_OPEN_MINUTE_OF_DAY = (20 * 60) + 30;
+const US_MARKET_CLOSE_MINUTE_OF_DAY = 3 * 60;
+const TRIGGER_MATCH_WINDOW_MINUTES = 30;
+
 // เปอร์เซ็นต์ส่วนลดจากแนวรับ S1 สำหรับตั้งซื้อไม้แรก (0.10 = ลดลงจากแนวรับอีก 10%)
 const FIRST_ENTRY_DISCOUNT = 0.10;
 
@@ -42,23 +48,22 @@ function doGet(e) {
 // 2. AUTOMATED TIMING LOGIC (ระบบตรวจสอบเวลาออโต้รายชั่วโมง)
 // =========================================================================
 function mainStockTracker() {
-  const now = new Date();
-  const tzOffset = 7 * 60 * 60 * 1000;
-  const localTime = new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + tzOffset);
+  const localTime = getThaiLocalTime(new Date());
   const hour = localTime.getHours();
+  const minute = localTime.getMinutes();
 
-  if (hour === 20) {
-    sendStockSummary("📊 [สรุปก่อนตลาดเปิด] รายงานความเคลื่อนไหวล่วงหน้า");
+  if (isWithinTriggerWindow(hour, minute, US_MARKET_OPEN_MINUTE_OF_DAY)) {
+    sendStockSummary("📊 [ตลาดสหรัฐเปิด 20:30] รายงานความเคลื่อนไหวช่วงเปิดตลาด");
     return;
   }
 
-  if (hour === 4) {
-    sendStockSummary("🏁 [สรุปตลาดปิด] รายงานผลประกอบการประจำวัน");
+  if (isWithinTriggerWindow(hour, minute, US_MARKET_CLOSE_MINUTE_OF_DAY)) {
+    sendStockSummary("🏁 [ตลาดสหรัฐปิด 03:00] รายงานผลประกอบการประจำวัน");
     return;
   }
 
-  if (hour >= 21 || hour <= 3) {
-    sendStockSummary(`⏰ [อัปเดตรายชั่วโมง] รอบเวลา ${hour}:00 น.`);
+  if (isUsMarketOpenThaiTime(hour, minute)) {
+    sendStockSummary(`⏰ [อัปเดตระหว่างตลาดสหรัฐเปิด] รอบเวลา ${formatThaiTime(hour, minute)} น.`);
   }
 }
 
@@ -395,10 +400,10 @@ function setupAutomatedTrigger() {
 
   ScriptApp.newTrigger("mainStockTracker")
     .timeBased()
-    .everyHours(1)
+    .everyMinutes(30)
     .create();
 
-  Logger.log("✅ [สำเร็จ] ตั้งค่าระบบอัปเดตและแจ้งเตือนด่วนไม้แรกเรียบร้อยแล้ว!");
+  Logger.log("✅ [สำเร็จ] ตั้งค่าระบบอัปเดตตามเวลาตลาดสหรัฐ 20:30-03:00 และแจ้งเตือนด่วนไม้แรกเรียบร้อยแล้ว!");
 }
 
 // =========================================================================
@@ -449,6 +454,29 @@ function runMockTest() {
 // =========================================================================
 // 7. UTILITY FUNCTIONS
 // =========================================================================
+function getThaiLocalTime(date) {
+  const tzOffset = THAI_TIMEZONE_OFFSET_HOURS * 60 * 60 * 1000;
+  return new Date(date.getTime() + (date.getTimezoneOffset() * 60000) + tzOffset);
+}
+
+function isUsMarketOpenThaiTime(hour, minute) {
+  const minuteOfDay = (hour * 60) + minute;
+  return minuteOfDay >= US_MARKET_OPEN_MINUTE_OF_DAY || minuteOfDay <= US_MARKET_CLOSE_MINUTE_OF_DAY;
+}
+
+function isWithinTriggerWindow(hour, minute, targetMinuteOfDay) {
+  const minuteOfDay = (hour * 60) + minute;
+  return minuteOfDay >= targetMinuteOfDay && minuteOfDay < targetMinuteOfDay + TRIGGER_MATCH_WINDOW_MINUTES;
+}
+
+function formatThaiTime(hour, minute) {
+  return padTwoDigits(hour) + ":" + padTwoDigits(minute);
+}
+
+function padTwoDigits(value) {
+  return value.toString().padStart(2, "0");
+}
+
 function splitLineMessages(message) {
   const chunks = [];
   const lines = message.split("\n");
